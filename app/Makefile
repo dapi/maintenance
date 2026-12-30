@@ -1,8 +1,8 @@
 # Maintenance Page Makefile
 # Сборка и деплой Docker образа для maintenance page
 
-REGISTRY := ghcr.io
-ORG := dapi
+REGISTRY := cr.selcloud.ru
+ORG := brandymint
 IMAGE_NAME := maintenance-page
 VERSION ?= latest
 
@@ -68,21 +68,11 @@ push-version: ## Запушить образ с версией (использо
 	fi
 	$(MAKE) push VERSION=$(VERSION)
 
-.PHONY: build-push
-build-push: build push ## Собрать и запушить образ
-
-.PHONY: release
-release: ## Создать релиз (build + tag + push). Использовать: make release VERSION=1.0.0
-	@if [ "$(VERSION)" = "latest" ]; then \
-		echo "ERROR: Укажите VERSION для релиза (например: make release VERSION=1.0.0)"; \
-		exit 1; \
-	fi
-	@echo "Creating release $(VERSION)..."
-	$(MAKE) build VERSION=$(VERSION)
-	$(MAKE) tag-latest VERSION=$(VERSION)
-	$(MAKE) push VERSION=$(VERSION)
-	$(MAKE) push-latest
-	@echo "✓ Released version $(VERSION)"
+.PHONY: build-push release
+release: EXTRA_TAG := -t $(IMAGE):latest
+build-push release: ## Опубликовать версию в Selectel
+	@test -n "$(VERSION)" && test "$(VERSION)" != latest
+	docker buildx build $(DOCKER_BUILD_ARGS) --push -t $(IMAGE_TAG) $(EXTRA_TAG) .
 
 .PHONY: test
 test: ## Запустить контейнер локально для тестирования
@@ -103,13 +93,8 @@ clean: test-stop ## Удалить локальные образы
 	@echo "✓ Cleaned up"
 
 .PHONY: login
-login: ## Залогиниться в GHCR (требует GITHUB_TOKEN)
-	@if [ -z "$$GITHUB_TOKEN" ]; then \
-		echo "ERROR: GITHUB_TOKEN не установлен"; \
-		exit 1; \
-	fi
-	@echo $$GITHUB_TOKEN | docker login $(REGISTRY) -u $(shell git config user.name) --password-stdin
-	@echo "✓ Logged in to $(REGISTRY)"
+login: ## Войти в Selectel для публикации
+	@pass show brandymint/infra/env/SELECTEL_CR_TOKEN_PASSWORD | head -n 1 | docker login $(REGISTRY) -u token --password-stdin
 
 .PHONY: info
 info: ## Показать информацию о конфигурации

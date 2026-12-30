@@ -23,17 +23,18 @@ RUN echo 'server { \
         try_files $uri $uri/ /index.html; \
     } \
     \
-    # Отдаём index.html для всех ошибок \
     error_page 404 503 /index.html; \
     location = /index.html { \
         internal; \
     } \
 }' > /etc/nginx/conf.d/default.conf
 
+RUN nginx -t
+
 EXPOSE 8080
 
 # Health check endpoint
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
-    CMD wget --quiet --tries=1 --spider http://localhost:8080/ || exit 1
+    CMD wget --quiet --tries=1 --spider http://127.0.0.1:8080/ || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]
